@@ -1305,6 +1305,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (el) el.addEventListener("input", syncFormToPreview);
     });
 
+    if (formCategory) formCategory.addEventListener("change", syncFormToPreview);
     if (formCostCurrency) formCostCurrency.addEventListener("change", syncFormToPreview);
     if (formPriceCurrency) formPriceCurrency.addEventListener("change", syncFormToPreview);
 
@@ -1452,7 +1453,26 @@ document.addEventListener("DOMContentLoaded", () => {
             checkUseItaliano.checked = hasItaliano;
         }
 
-        formCategory.value = recipe.category || "";
+        // CLASS(분류) 드롭박스 값 설정 (기존에 저장된 커스텀 분류가 있을 경우 유실 방지 예외 처리)
+        if (formCategory) {
+            // 이전에 동적으로 추가했던 임시 옵션 정리
+            Array.from(formCategory.querySelectorAll('option[data-custom="true"]')).forEach(opt => opt.remove());
+
+            const catVal = (recipe.category || "").toString().trim();
+            if (catVal) {
+                const exists = Array.from(formCategory.options).some(opt => opt.value === catVal);
+                if (!exists) {
+                    const customOpt = document.createElement("option");
+                    customOpt.value = catVal;
+                    customOpt.textContent = catVal;
+                    customOpt.setAttribute("data-custom", "true");
+                    formCategory.appendChild(customOpt);
+                }
+                formCategory.value = catVal;
+            } else {
+                formCategory.value = "PASTA";
+            }
+        }
         formDate.value = recipe.date || "";
 
         // 원가 및 통화 분리 파싱
@@ -2076,7 +2096,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // 서비스 워커 등록 (인터넷 없이 오프라인 구동 지원 & 최신 버전 자동 체크)
     if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("./sw.js?v=12.8")
+        navigator.serviceWorker.register("./sw.js?v=12.9")
             .then((registration) => {
                 console.log("[PWA] 서비스 워커가 정상 등록되었습니다:", registration.scope);
                 // 앱 실행 시 서버에 새로운 코드가 있는지 즉시 확인
