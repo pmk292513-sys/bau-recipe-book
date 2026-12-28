@@ -243,6 +243,22 @@ body {
     gap: 12px;
 }
 
+/* 날짜(년·월·일) 3단 드롭박스 랩 */
+.date-select-wrap {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    width: 100%;
+}
+
+.date-select {
+    flex: 1;
+    min-width: 0;
+    padding: 10px 4px !important;
+    font-size: 0.88rem !important;
+    text-align: center;
+}
+
 /* 통화 선택 드롭다운 & 금액 입력 랩 */
 .currency-input-wrap {
     display: flex;

@@ -29,6 +29,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const formCategory = document.getElementById("formCategory");
     const formDate = document.getElementById("formDate");
+    const formDateYear = document.getElementById("formDateYear");
+    const formDateMonth = document.getElementById("formDateMonth");
+    const formDateDay = document.getElementById("formDateDay");
     const formCost = document.getElementById("formCost");
     const formCostCurrency = document.getElementById("formCostCurrency");
     const formPrice = document.getElementById("formPrice");
@@ -1306,6 +1309,157 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     if (formCategory) formCategory.addEventListener("change", syncFormToPreview);
+
+    // ----------------------------------------------------
+    // 날짜(DATE) 년(2000~2100)·월·일 드롭박스 초기화 및 예외 처리 함수
+    // ----------------------------------------------------
+    function updateDayOptionsByYearMonth() {
+        if (!formDateDay) return;
+        const prevDay = formDateDay.value;
+        const y = parseInt(formDateYear ? formDateYear.value : "", 10);
+        const m = parseInt(formDateMonth ? formDateMonth.value : "", 10);
+
+        // 연도와 월에 따른 실제 마지막 일자 계산 (윤년 포함, 존재하지 않는 날짜 방지)
+        let maxDays = 31;
+        if (!isNaN(m) && m >= 1 && m <= 12) {
+            const targetYear = !isNaN(y) ? y : 2024; // 연도 미선택 시 2월 29일까지 허용
+            maxDays = new Date(targetYear, m, 0).getDate();
+        }
+
+        formDateDay.innerHTML = '<option value="">일 안함</option>';
+        for (let d = 1; d <= maxDays; d++) {
+            const opt = document.createElement("option");
+            opt.value = String(d);
+            opt.textContent = `${d}일`;
+            formDateDay.appendChild(opt);
+        }
+
+        // 기존 선택된 일이 유효 범위 안에 있으면 유지, 초과 시 마지막 날로 안전 보정
+        if (prevDay) {
+            const prevDayNum = parseInt(prevDay, 10);
+            if (!isNaN(prevDayNum) && prevDayNum >= 1) {
+                formDateDay.value = String(Math.min(prevDayNum, maxDays));
+            }
+        }
+    }
+
+    function initDateDropdowns() {
+        // 1) 연도 드롭박스 생성 (2000년 ~ 2100년)
+        if (formDateYear) {
+            formDateYear.innerHTML = '<option value="">년 안함</option>';
+            for (let y = 2000; y <= 2100; y++) {
+                const opt = document.createElement("option");
+                opt.value = String(y);
+                opt.textContent = `${y}년`;
+                formDateYear.appendChild(opt);
+            }
+        }
+
+        // 2) 월 드롭박스 생성 (1월 ~ 12월)
+        if (formDateMonth) {
+            formDateMonth.innerHTML = '<option value="">월 안함</option>';
+            for (let m = 1; m <= 12; m++) {
+                const opt = document.createElement("option");
+                opt.value = String(m);
+                opt.textContent = `${m}월`;
+                formDateMonth.appendChild(opt);
+            }
+        }
+
+        // 3) 일 드롭박스 생성 (1일 ~ 31일)
+        updateDayOptionsByYearMonth();
+    }
+
+    function syncDateDropdownsToHidden() {
+        if (!formDate) return;
+        const y = formDateYear ? formDateYear.value.trim() : "";
+        const m = formDateMonth ? formDateMonth.value.trim() : "";
+        const d = formDateDay ? formDateDay.value.trim() : "";
+
+        // 선택된 항목(년, 월, 일)만 깔끔하게 ". "으로 연결하여 표시
+        const parts = [];
+        if (y) parts.push(y);
+        if (m) parts.push(m);
+        if (d) parts.push(d);
+
+        formDate.value = parts.join(". ");
+    }
+
+    function setDateDropdownsFromString(dateStr) {
+        try {
+            const raw = (dateStr || "").toString().trim();
+            if (!raw) {
+                if (formDateYear) formDateYear.value = "";
+                if (formDateMonth) formDateMonth.value = "";
+                updateDayOptionsByYearMonth();
+                if (formDateDay) formDateDay.value = "";
+                syncDateDropdownsToHidden();
+                return;
+            }
+
+            // 숫자만 안전하게 추출 (예: "2026. 11", "2026. 12. 28", "2006. 9", "2026")
+            const nums = raw.match(/\d+/g) || [];
+            let yVal = "";
+            let mVal = "";
+            let dVal = "";
+
+            if (nums.length >= 1) {
+                const n0 = parseInt(nums[0], 10);
+                if (n0 >= 2000 && n0 <= 2100) {
+                    yVal = String(n0);
+                    if (nums.length >= 2) {
+                        const n1 = parseInt(nums[1], 10);
+                        if (n1 >= 1 && n1 <= 12) mVal = String(n1);
+                    }
+                    if (nums.length >= 3) {
+                        const n2 = parseInt(nums[2], 10);
+                        if (n2 >= 1 && n2 <= 31) dVal = String(n2);
+                    }
+                } else if (n0 >= 1 && n0 <= 12) {
+                    // 연도 없이 월/일만 저장된 경우
+                    mVal = String(n0);
+                    if (nums.length >= 2) {
+                        const n1 = parseInt(nums[1], 10);
+                        if (n1 >= 1 && n1 <= 31) dVal = String(n1);
+                    }
+                }
+            }
+
+            if (formDateYear) formDateYear.value = yVal;
+            if (formDateMonth) formDateMonth.value = mVal;
+            updateDayOptionsByYearMonth();
+            if (formDateDay) formDateDay.value = dVal;
+
+            syncDateDropdownsToHidden();
+        } catch (err) {
+            console.error("날짜 파싱 중 예외 발생:", err);
+            if (formDate) formDate.value = "";
+        }
+    }
+
+    // 날짜 드롭박스 초기 생성 및 변경 이벤트 연결
+    initDateDropdowns();
+    if (formDateYear) {
+        formDateYear.addEventListener("change", () => {
+            updateDayOptionsByYearMonth();
+            syncDateDropdownsToHidden();
+            syncFormToPreview();
+        });
+    }
+    if (formDateMonth) {
+        formDateMonth.addEventListener("change", () => {
+            updateDayOptionsByYearMonth();
+            syncDateDropdownsToHidden();
+            syncFormToPreview();
+        });
+    }
+    if (formDateDay) {
+        formDateDay.addEventListener("change", () => {
+            syncDateDropdownsToHidden();
+            syncFormToPreview();
+        });
+    }
+
     if (formCostCurrency) formCostCurrency.addEventListener("change", syncFormToPreview);
     if (formPriceCurrency) formPriceCurrency.addEventListener("change", syncFormToPreview);
 
@@ -1473,7 +1627,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 formCategory.value = "PASTA";
             }
         }
-        formDate.value = recipe.date || "";
+        setDateDropdownsFromString(recipe.date || "");
 
         // 원가 및 통화 분리 파싱
         const rawCost = (recipe.cost || "").toString().trim();
@@ -2096,7 +2250,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // 서비스 워커 등록 (인터넷 없이 오프라인 구동 지원 & 최신 버전 자동 체크)
     if ("serviceWorker" in navigator) {
-        navigator.serviceWorker.register("./sw.js?v=13.0")
+        navigator.serviceWorker.register("./sw.js?v=13.1")
             .then((registration) => {
                 console.log("[PWA] 서비스 워커가 정상 등록되었습니다:", registration.scope);
                 // 앱 실행 시 서버에 새로운 코드가 있는지 즉시 확인
